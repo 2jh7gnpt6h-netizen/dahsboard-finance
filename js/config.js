@@ -21,14 +21,15 @@ const QUOTIDIEN_STORAGE_KEY = 'patrimoine_quotidien_v1';
 // Le dernier jalon sert aussi de cible pour la barre de progression principale.
 const JALONS = [30000, 50000, 75000, 100000];
 
-// Enveloppes d'investissement : libellé, établissement et couleur affichés.
+// Enveloppes d'investissement : libellé, établissement et couleur affichés
+// (la couleur est une variable de la palette, qui s'adapte au thème clair / sombre).
 // `key` reprend le nom de la colonne du Sheet (PEA, AV, PEE, CTO, Crypto).
 const POSTES = [
-  { key: 'PEA',    label: 'PEA',           note: 'Bourso',              color: '#1a1815' },
-  { key: 'AV',     label: 'Assurance-vie', note: 'Mon Petit Placement', color: '#5e4820' },
-  { key: 'PEE',    label: 'PEE',           note: 'Amundi',              color: '#8b6b2f' },
-  { key: 'CTO',    label: 'CTO',           note: 'Revolut + Bourso',    color: '#b08a42' },
-  { key: 'Crypto', label: 'Crypto',        note: 'Coinbase + Rayn',     color: '#a85a2a' },
+  { key: 'PEA',    label: 'PEA',           note: 'Bourso',              color: 'var(--d1)' },
+  { key: 'AV',     label: 'Assurance-vie', note: 'Mon Petit Placement', color: 'var(--d4)' },
+  { key: 'PEE',    label: 'PEE',           note: 'Amundi',              color: 'var(--d3)' },
+  { key: 'CTO',    label: 'CTO',           note: 'Revolut + Bourso',    color: 'var(--d7)' },
+  { key: 'Crypto', label: 'Crypto',        note: 'Coinbase + Rayn',     color: 'var(--d2)' },
 ];
 
 // Charges fixes. Deux types de prélèvement :

@@ -51,9 +51,8 @@ const signe = (n) => (n >= 0 ? 'pos' : 'neg');
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
 function setStatus(text, cls = '') {
-  const el = $('status');
-  el.textContent = text;
-  el.className = 'status ' + cls;
+  $('statusMsg').textContent = text;
+  $('status').className = 'dbx ' + cls;
 }
 
 // ---------- Modèle ----------
@@ -126,10 +125,8 @@ function renderDashboard(rows) {
     }
   });
 
-  $('helpBox').classList.add('hidden');
-  $('dashboard').classList.remove('hidden');
-  $('sectionNav').classList.remove('hidden');
-  updateNav();
+  document.body.dataset.ready = '1';
+  refreshTabs();
   return echecs;
 }
 
@@ -140,7 +137,8 @@ function renderHeader(m) {
 }
 
 function renderHero(m) {
-  $('net-worth').textContent = fmt(m.net);
+  if (window.Glass) Glass.count($('net-worth'), m.net, fmt);
+  else $('net-worth').textContent = fmt(m.net);
   $('heroSub').textContent = `Relevé du ${dateLongue(m.latest.Date)}`;
   $('assets-total').textContent = fmt(m.total) + ' €';
   $('debt-total').textContent = '− ' + fmt(m.latest.Dette) + ' €';
@@ -190,7 +188,7 @@ function renderJalons(m) {
       return `
         <div class="jalon-card done">
           <div class="jalon-done-badge">✓ atteint</div>
-          <div class="jalon-card-label">— Jalon</div>
+          <div class="jalon-card-label">Jalon</div>
           <div class="jalon-card-value">${fmt(cible)} €</div>
           <div class="jalon-card-sub">Franchi en ${monthLabel(franchi.row.Date)}</div>
         </div>`;
@@ -198,32 +196,29 @@ function renderJalons(m) {
     const mois = moisPour(cible);
     return `
       <div class="jalon-card${cible === prochain ? ' next' : ''}">
-        <div class="jalon-card-label">— ${cible === prochain ? 'Prochain jalon' : 'Jalon'}</div>
+        <div class="jalon-card-label">${cible === prochain ? 'Prochain jalon' : 'Jalon'}</div>
         <div class="jalon-card-value">${fmt(cible)} €</div>
         <div class="jalon-card-sub">${mois ? `~${mois} mois · ${dateEstimee(mois)}` : 'Hors de portée au rythme actuel'}</div>
       </div>`;
   }).join('');
 
   $('jalonsSection').innerHTML = `
-    <div class="jalon-100k">
-      <div class="jalon-100k-content">
-        <div class="jalon-top">
-          <div class="jalon-title">— Progression vers ${fmt(cibleFinale)} €</div>
-          <div class="jalon-pct">${dec(pctFinal)} <small>%</small></div>
-        </div>
-        <div class="jalon-bar-track">
-          <div class="jalon-bar-fill" style="width:${pctFinal}%"></div>
-        </div>
-        <div class="jalon-meta">
-          <span>${fmt(m.net)} € <strong>actuels</strong></span>
-          <span>Reste <strong>${fmt(Math.max(cibleFinale - m.net, 0))} €</strong></span>
-          ${estimation}
-          <span>Rythme <strong>${fmtSigned(avgDelta)} €/mois</strong></span>
-        </div>
-      </div>
+    <div class="card-h"><h3>Jalons patrimoniaux</h3><span class="card-sub">Cible ${fmt(cibleFinale)} €</span></div>
+    <div class="jalon-top">
+      <div class="jalon-title">Progression vers ${fmt(cibleFinale)} €</div>
+      <div class="jalon-pct">${dec(pctFinal)} <small>%</small></div>
+    </div>
+    <div class="jalon-bar-track"><span class="jalon-bar-fill" id="jalonFill" style="width:0"></span></div>
+    <div class="jalon-meta">
+      <span>${fmt(m.net)} € <strong>actuels</strong></span>
+      <span>Reste <strong>${fmt(Math.max(cibleFinale - m.net, 0))} €</strong></span>
+      ${estimation}
+      <span>Rythme <strong>${fmtSigned(avgDelta)} €/mois</strong></span>
     </div>
     <div class="jalons-row" style="--jalons:${JALONS.length}">${cartes}</div>
   `;
+  // La barre se remplit après l'affichage : la transition CSS la fait glisser.
+  requestAnimationFrame(() => requestAnimationFrame(() => { $('jalonFill').style.width = pctFinal + '%'; }));
 }
 
 function renderBudgetRestant(m) {
@@ -319,7 +314,7 @@ function renderPostes(m) {
 function renderKpis(m) {
   const s = m.stats;
   const petit = (unite) => `<small>${unite}</small>`;
-  const couleur = (n) => `color:var(--${n >= 0 ? 'positive' : 'danger'})`;
+  const teinte = (n) => `color:var(--${n >= 0 ? 'good' : 'bad'})`;
 
   // Ligne 1
   $('kpiPerf').innerHTML = signedDec(m.pvPct) + petit('%');
@@ -331,8 +326,8 @@ function renderKpis(m) {
     const pire = suivis[suivis.length - 1];
     $('kpiBest').textContent = `${meilleur.label} / ${pire.label}`;
     $('kpiBestSub').innerHTML =
-      `<span style="${couleur(meilleur.pvPct)}">${signedDec(meilleur.pvPct)} %</span> / ` +
-      `<span style="${couleur(pire.pvPct)}">${signedDec(pire.pvPct)} %</span>`;
+      `<span style="${teinte(meilleur.pvPct)}">${signedDec(meilleur.pvPct)} %</span> / ` +
+      `<span style="${teinte(pire.pvPct)}">${signedDec(pire.pvPct)} %</span>`;
   }
 
   $('kpiDelta').innerHTML = fmt(s.avgDelta) + petit(' €');
@@ -346,11 +341,11 @@ function renderKpis(m) {
   const epargneSub = $('kpiSaveRateSub');
   if (tauxEpargne == null) {
     $('kpiSaveRate').textContent = '—';
-    epargneSub.className = 'kpi-note';
+    epargneSub.className = 'stat-s';
     epargneSub.textContent = 'Revenu non renseigné';
   } else {
     $('kpiSaveRate').innerHTML = dec(tauxEpargne, 0) + petit('%');
-    epargneSub.className = 'kpi-note' + (tauxEpargne >= 30 ? ' pos' : tauxEpargne >= 15 ? '' : ' neg');
+    epargneSub.className = 'stat-s' + (tauxEpargne >= 30 ? ' pos' : tauxEpargne >= 15 ? '' : ' neg');
     epargneSub.textContent = tauxEpargne >= 30 ? 'Excellent · > 30 %' : tauxEpargne >= 15 ? 'Bien · 15-30 %' : 'À améliorer';
   }
 
@@ -496,7 +491,7 @@ function renderDelta(m) {
 
   const afficher = (id, valeur) => {
     $(id).textContent = fmtSigned(valeur) + ' €';
-    $(id).className = 'delta-value mono ' + signe(valeur);
+    $(id).className = 'stat-v ' + signe(valeur);
   };
   afficher('deltaTotal', dernier.dTotal);
   afficher('deltaEpargne', dernier.dEffort);
@@ -507,10 +502,17 @@ function renderDelta(m) {
 }
 
 // ---------- Graphiques ----------
-const POLICE_MONO = 'JetBrains Mono';
-const VERT = '61, 107, 69';
-const ROUGE = '147, 58, 42';
-const OR = '139, 107, 47';
+// Les couleurs viennent des variables CSS : les graphiques suivent le thème
+// clair / sombre (voir themeChanged).
+const cssVar = (nom) => getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
+const couleur = (c) => { const v = /^var\((--[\w-]+)\)$/.exec(c); return v ? cssVar(v[1]) : c; };
+function alpha(c, a) {
+  const hex = /^#([0-9a-f]{6})$/i.exec(couleur(c));
+  if (!hex) return couleur(c);
+  const n = parseInt(hex[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+const POLICE = 'Figtree, system-ui, sans-serif';
 
 // Crée (ou recrée) un graphique. Si Chart.js n'a pas pu être chargé, le
 // reste du dashboard doit rester utilisable : on affiche un simple message.
@@ -535,23 +537,27 @@ function makeChart(id, config) {
   state.charts[id] = new Chart(canvas, config);
 }
 
+function tooltipStyle() {
+  return {
+    backgroundColor: cssVar('--tip-bg'), titleColor: cssVar('--tip-ink'), bodyColor: cssVar('--tip-ink'),
+    borderColor: cssVar('--line-2'), borderWidth: 1, cornerRadius: 14, padding: 12, boxPadding: 4,
+    titleFont: { family: POLICE, size: 13, weight: '700' }, bodyFont: { family: POLICE, size: 12 },
+  };
+}
+
 function chartBaseOpts(unit) {
-  const ticks = { font: { family: POLICE_MONO, size: 10 }, color: '#857e72' };
+  const ticks = { font: { family: POLICE, size: 11 }, color: cssVar('--muted') };
+  const grille = { color: cssVar('--line'), drawTicks: false };
   return {
     responsive: true, maintainAspectRatio: false,
     interaction: { intersect: false, mode: 'index' },
     plugins: {
-      legend: { position: 'top', align: 'end', labels: { font: { family: POLICE_MONO, size: 11 }, color: '#4a4640', usePointStyle: true, padding: 16 } },
-      tooltip: {
-        backgroundColor: '#1a1815',
-        titleFont: { family: 'Fraunces', size: 13, style: 'italic' },
-        bodyFont: { family: POLICE_MONO, size: 12 }, padding: 12,
-        callbacks: { label: (ctx) => ` ${ctx.dataset.label || 'Valeur'} : ${fmt(ctx.parsed.y)} ${unit}` },
-      },
+      legend: { position: 'top', align: 'end', labels: { font: { family: POLICE, size: 12, weight: '600' }, color: cssVar('--ink-2'), usePointStyle: true, boxWidth: 8, padding: 16 } },
+      tooltip: { ...tooltipStyle(), callbacks: { label: (ctx) => ` ${ctx.dataset.label || 'Valeur'} : ${fmt(ctx.parsed.y)} ${unit}` } },
     },
     scales: {
-      x: { grid: { color: '#d4cec0' }, ticks: { ...ticks, maxTicksLimit: 12, maxRotation: 0 } },
-      y: { grid: { color: '#d4cec0' }, ticks: { ...ticks, callback: (v) => fmtK(v) + unit } },
+      x: { grid: { ...grille, display: false }, border: { display: false }, ticks: { ...ticks, maxTicksLimit: 12, maxRotation: 0 } },
+      y: { grid: grille, border: { display: false }, ticks: { ...ticks, padding: 8, callback: (v) => fmtK(v) + unit } },
     },
   };
 }
@@ -561,13 +567,15 @@ function chartRangeOptions(m) {
   return [12, 24].filter(n => m.rows.length > n).concat(0);
 }
 
+// La période se choisit dans la capsule de la barre du haut (onglet Analyse).
 function renderChartTools(m) {
   const options = chartRangeOptions(m);
   if (!options.includes(state.chartRange)) state.chartRange = 0;
-  const html = options.length < 2 ? '' : options.map(n =>
-    `<button type="button" class="chart-range${n === state.chartRange ? ' active' : ''}" data-range="${n}">${n ? `${n} mois` : 'Tout'}</button>`
+  state.periodeProposee = options.length >= 2;
+  $('periodSeg').innerHTML = !state.periodeProposee ? '' : options.map(n =>
+    `<button type="button" role="radio" class="chart-range" data-range="${n}" aria-checked="${n === state.chartRange}">${n ? `${n} mois` : 'Tout'}</button>`
   ).join('');
-  document.querySelectorAll('.chart-tools').forEach(el => { el.innerHTML = html; });
+  updatePeriod();
 }
 
 function renderCharts(m) {
@@ -579,6 +587,12 @@ function renderCharts(m) {
   const marches = b.map(x => x.dMarche || 0);
   const valeurs = b.map(x => investedValue(x.row));
   const plusValues = b.map(x => x.pv);
+  const bon = cssVar('--good');
+  const mauvais = cssVar('--bad');
+  const acc = cssVar('--acc');
+  const encre = cssVar('--ink');
+  const doux = cssVar('--muted');
+  const or = cssVar('--d7');
   // Chaque graphique reçoit ses propres options : Chart.js réécrit l'objet
   // qu'on lui passe (il y range les réglages propres au type de graphique),
   // et un objet partagé ferait hériter un histogramme des réglages d'une courbe.
@@ -586,7 +600,7 @@ function renderCharts(m) {
   const optionsPlusValues = chartBaseOpts('€');
   optionsPlusValues.plugins.legend = { display: false };
   const selonSigne = (xs, positif, negatif) => xs.map(v => (v >= 0 ? positif : negatif));
-  const courbe = (label, data, extra) => ({ label, data, tension: 0.35, pointRadius: 2, pointHoverRadius: 5, backgroundColor: 'transparent', ...extra });
+  const courbe = (label, data, extra) => ({ label, data, tension: 0.35, pointRadius: 0, pointHoverRadius: 5, backgroundColor: 'transparent', ...extra });
 
   makeChart('deltaChart', {
     type: 'bar',
@@ -594,14 +608,12 @@ function renderCharts(m) {
       labels,
       datasets: [
         {
-          label: 'Votre effort (épargne)', data: efforts, stack: 'stack', borderWidth: 1, borderRadius: 2,
-          backgroundColor: selonSigne(efforts, `rgba(${VERT}, 0.80)`, `rgba(${ROUGE}, 0.80)`),
-          borderColor: selonSigne(efforts, `rgb(${VERT})`, `rgb(${ROUGE})`),
+          label: 'Votre effort (épargne)', data: efforts, stack: 'stack', borderWidth: 0, borderRadius: 6, borderSkipped: false,
+          backgroundColor: selonSigne(efforts, alpha(bon, 0.85), alpha(mauvais, 0.85)),
         },
         {
-          label: 'Contribution marché', data: marches, stack: 'stack', borderWidth: 1, borderRadius: 2,
-          backgroundColor: selonSigne(marches, `rgba(${OR}, 0.60)`, `rgba(${ROUGE}, 0.40)`),
-          borderColor: selonSigne(marches, `rgb(${OR})`, `rgb(${ROUGE})`),
+          label: 'Contribution marché', data: marches, stack: 'stack', borderWidth: 0, borderRadius: 6, borderSkipped: false,
+          backgroundColor: selonSigne(marches, alpha(acc, 0.7), alpha(mauvais, 0.45)),
         },
       ],
     },
@@ -618,7 +630,7 @@ function renderCharts(m) {
         },
       },
       scales: {
-        x: { ...base.scales.x, stacked: true, grid: { display: false } },
+        x: { ...base.scales.x, stacked: true },
         y: { ...base.scales.y, stacked: true, ticks: { ...base.scales.y.ticks, callback: (v) => fmtSigned(v) + '€' } },
       },
     },
@@ -629,8 +641,8 @@ function renderCharts(m) {
     data: {
       labels,
       datasets: [
-        courbe('Valeur de marché', valeurs, { borderColor: '#1a1815', backgroundColor: 'rgba(26, 24, 21, 0.08)', borderWidth: 2.5, pointRadius: 2.5, pointHoverRadius: 6, fill: true }),
-        courbe('Capital investi', b.map(x => capInvested(x.row)), { borderColor: `rgb(${OR})`, backgroundColor: `rgba(${OR}, 0.10)`, borderWidth: 2, borderDash: [6, 5], fill: '-1' }),
+        courbe('Valeur de marché', valeurs, { borderColor: acc, backgroundColor: alpha(acc, 0.14), borderWidth: 2.5, fill: true }),
+        courbe('Capital investi', b.map(x => capInvested(x.row)), { borderColor: or, backgroundColor: alpha(or, 0.12), borderWidth: 2, borderDash: [6, 5], fill: '-1' }),
       ],
     },
     options: chartBaseOpts('€'),
@@ -641,9 +653,8 @@ function renderCharts(m) {
     data: {
       labels,
       datasets: [{
-        data: plusValues, borderWidth: 1, borderRadius: 2,
-        backgroundColor: selonSigne(plusValues, `rgba(${VERT}, 0.75)`, `rgba(${ROUGE}, 0.75)`),
-        borderColor: selonSigne(plusValues, `rgb(${VERT})`, `rgb(${ROUGE})`),
+        data: plusValues, borderWidth: 0, borderRadius: 6, borderSkipped: false,
+        backgroundColor: selonSigne(plusValues, alpha(bon, 0.8), alpha(mauvais, 0.8)),
       }],
     },
     options: optionsPlusValues,
@@ -654,9 +665,9 @@ function renderCharts(m) {
     data: {
       labels,
       datasets: [
-        courbe('Patrimoine net', b.map(x => x.net), { borderColor: '#1a1815', backgroundColor: 'rgba(26, 24, 21, 0.08)', borderWidth: 2.5, pointRadius: 2.5, pointHoverRadius: 6, fill: true }),
-        courbe('Investi (valeur)', valeurs, { borderColor: `rgb(${OR})`, borderWidth: 2, borderDash: [5, 4] }),
-        courbe('Liquidités', b.map(x => x.row.Liquidites), { borderColor: '#857e72', borderWidth: 1.5, borderDash: [2, 3] }),
+        courbe('Patrimoine net', b.map(x => x.net), { borderColor: encre, backgroundColor: alpha(acc, 0.12), borderWidth: 2.5, fill: true }),
+        courbe('Investi (valeur)', valeurs, { borderColor: acc, borderWidth: 2, borderDash: [5, 4] }),
+        courbe('Liquidités', b.map(x => x.row.Liquidites), { borderColor: doux, borderWidth: 1.5, borderDash: [2, 3] }),
       ],
     },
     options: chartBaseOpts('€'),
@@ -690,10 +701,11 @@ function setupProjections(m) {
 
 function renderProjection(m, apportMensuel, tauxAnnuel, annees) {
   const depart = m.net;
+  const acc = cssVar('--acc');
   const scenarios = [
-    { name: 'Pessimiste', rate: tauxAnnuel * 0.5, color: '#857e72' },
-    { name: 'Central', rate: tauxAnnuel, color: `rgb(${OR})`, central: true },
-    { name: 'Optimiste', rate: tauxAnnuel * 1.5, color: `rgb(${VERT})` },
+    { name: 'Pessimiste', rate: tauxAnnuel * 0.5, color: cssVar('--muted') },
+    { name: 'Central', rate: tauxAnnuel, color: acc, central: true },
+    { name: 'Optimiste', rate: tauxAnnuel * 1.5, color: cssVar('--good') },
   ];
 
   const trajectoire = (taux) => {
@@ -716,7 +728,7 @@ function renderProjection(m, apportMensuel, tauxAnnuel, annees) {
         label: sc.name,
         data: sc.central ? central : trajectoire(sc.rate),
         borderColor: sc.color,
-        backgroundColor: sc.central ? `rgba(${OR}, 0.10)` : 'transparent',
+        backgroundColor: sc.central ? alpha(sc.color, 0.14) : 'transparent',
         borderWidth: sc.central ? 2.5 : 1.5,
         borderDash: sc.central ? [] : [4, 4],
         tension: 0.35, pointRadius: 0, pointHoverRadius: 5,
@@ -750,8 +762,8 @@ function renderProjection(m, apportMensuel, tauxAnnuel, annees) {
 function renderAllocation(m) {
   const parts = [
     ...m.postes.map(p => ({ name: p.label, note: p.note, value: p.valeur, color: p.color })),
-    { name: 'Liquidités', note: 'Courant + Livret', value: m.latest.Liquidites, color: '#857e72' },
-    { name: 'Caution appart.', note: 'Bloqué · récupérable', value: m.latest.Caution || 0, color: '#4a7b8c' },
+    { name: 'Liquidités', note: 'Courant + Livret', value: m.latest.Liquidites, color: 'var(--d5)' },
+    { name: 'Caution appart.', note: 'Bloqué · récupérable', value: m.latest.Caution || 0, color: 'var(--d6)' },
   ].filter(a => a.value > 0).sort((a, b) => b.value - a.value);
 
   const part = (v) => dec(v / m.total * 100);
@@ -770,20 +782,15 @@ function renderAllocation(m) {
       labels: parts.map(a => a.name),
       datasets: [{
         data: parts.map(a => a.value),
-        backgroundColor: parts.map(a => a.color),
-        borderColor: '#f4f1ea', borderWidth: 3, hoverOffset: 12,
+        backgroundColor: parts.map(a => couleur(a.color)),
+        borderColor: cssVar('--ring'), borderWidth: 3, hoverOffset: 12,
       }],
     },
     options: {
       responsive: true, maintainAspectRatio: false, cutout: '68%',
       plugins: {
         legend: { display: false },
-        tooltip: {
-          backgroundColor: '#1a1815',
-          titleFont: { family: 'Fraunces', size: 14, style: 'italic' },
-          bodyFont: { family: POLICE_MONO, size: 12 }, padding: 12,
-          callbacks: { label: (ctx) => ` ${fmt(ctx.parsed)} € · ${part(ctx.parsed)} %` },
-        },
+        tooltip: { ...tooltipStyle(), callbacks: { label: (ctx) => ` ${fmt(ctx.parsed)} € · ${part(ctx.parsed)} %` } },
       },
     },
   });
@@ -1055,7 +1062,6 @@ async function loadFromSheet() {
     return;
   }
   setStatus(`✗ ${raison}`, 'err');
-  $('helpBox').classList.remove('hidden');
   $('helpBox').innerHTML = `
     <h3>Données indisponibles</h3>
     <p>${esc(raison)}.</p>
@@ -1082,9 +1088,8 @@ function clearCache() {
   state.loadSeq++;
   state.model = null;
   sheetReference = null;
-  $('dashboard').classList.add('hidden');
-  $('sectionNav').classList.add('hidden');
-  $('helpBox').classList.remove('hidden');
+  delete document.body.dataset.ready;
+  refreshTabs();
   $('helpBox').innerHTML = `
     <h3>Cache local effacé</h3>
     <p>Cliquez sur <strong>« Actualiser »</strong> pour recharger depuis Google Sheets, ou glissez un fichier CSV.</p>`;
@@ -1092,37 +1097,77 @@ function clearCache() {
   renderQuotidien();
 }
 
-// ---------- Navigation entre sections ----------
-// Surligne dans la barre le lien de la section en cours de lecture : la
-// dernière dont le titre est passé sous la barre.
-let updateNav = () => {};
+// ---------- Onglets ----------
+const ONGLETS = ['quotidien', 'patrimoine', 'analyse', 'projections', 'charges', 'historique'];
+const TAB_KEY = 'patrimoine_onglet';
 
-function initNav() {
-  const nav = $('sectionNav');
-  const liens = [...nav.querySelectorAll('a')];
-  const cibles = liens.map(a => document.querySelector(a.getAttribute('href')));
-  let actif = null;
-  let enAttente = false;
+// La capsule de période n'a de sens que sur l'onglet Analyse, données chargées.
+function updatePeriod() {
+  $('period').hidden = !(document.body.dataset.tab === 'analyse' && document.body.dataset.ready && state.periodeProposee);
+}
 
-  const actualiser = () => {
-    enAttente = false;
-    if (nav.classList.contains('hidden')) return;
-    const seuil = nav.getBoundingClientRect().bottom + 24;
-    let courant = liens[0];
-    cibles.forEach((cible, i) => { if (cible.getBoundingClientRect().top <= seuil) courant = liens[i]; });
-    if (courant === actif) return;
-    actif = courant;
-    liens.forEach(a => a.classList.toggle('active', a === actif));
-    nav.scrollTo({ left: actif.offsetLeft - (nav.clientWidth - actif.clientWidth) / 2, behavior: 'smooth' });
-  };
-  const planifier = () => {
-    if (enAttente) return;
-    enAttente = true;
-    requestAnimationFrame(actualiser);
-  };
-  window.addEventListener('scroll', planifier, { passive: true });
-  window.addEventListener('resize', planifier);
-  updateNav = planifier;
+// Les graphiques d'un panneau masqué n'ont pas de taille : on les redessine
+// (avec leur animation d'entrée) quand le panneau devient visible.
+function redessiner(panneau) {
+  Object.values(state.charts).forEach((c) => {
+    if (c.canvas.closest('.panel') !== panneau) return;
+    c.resize();
+    c.reset();
+    c.update();
+  });
+}
+
+function setTab(id, { focus = false } = {}) {
+  if (!ONGLETS.includes(id)) id = 'quotidien';
+  const change = document.body.dataset.tab !== id;
+  document.body.dataset.tab = id;
+  document.querySelectorAll('#tabs .tab').forEach((b) => {
+    const actif = b.dataset.tab === id;
+    b.setAttribute('aria-selected', String(actif));
+    b.tabIndex = actif ? 0 : -1;
+    if (actif && focus) b.focus();
+  });
+  ONGLETS.forEach((t) => { $('p-' + t).hidden = t !== id; });
+  updatePeriod();
+  try { localStorage.setItem(TAB_KEY, id); } catch {}
+  try { history.replaceState(null, '', '#' + id); } catch {}
+
+  const panneau = $('p-' + id);
+  if (change) window.scrollTo({ top: 0, behavior: 'auto' });
+  redessiner(panneau);
+  if (window.Glass) {
+    Glass.sync(change);
+    if (change) Glass.enter(panneau);
+  }
+}
+
+function refreshTabs() { setTab(document.body.dataset.tab); }
+
+function initTabs() {
+  const onglets = [...document.querySelectorAll('#tabs .tab')];
+  onglets.forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('tabs').addEventListener('keydown', (e) => {
+    const i = onglets.findIndex((b) => b.getAttribute('aria-selected') === 'true');
+    const pas = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (pas) { e.preventDefault(); setTab(ONGLETS[(i + pas + ONGLETS.length) % ONGLETS.length], { focus: true }); }
+    else if (e.key === 'Home') { e.preventDefault(); setTab(ONGLETS[0], { focus: true }); }
+    else if (e.key === 'End') { e.preventDefault(); setTab(ONGLETS[ONGLETS.length - 1], { focus: true }); }
+  });
+  window.addEventListener('hashchange', () => {
+    const cible = location.hash.slice(1);
+    if (ONGLETS.includes(cible) && cible !== document.body.dataset.tab) setTab(cible);
+  });
+  let initial = location.hash.slice(1);
+  if (!ONGLETS.includes(initial)) { try { initial = localStorage.getItem(TAB_KEY); } catch { initial = null; } }
+  setTab(ONGLETS.includes(initial) ? initial : 'quotidien');
+}
+
+// Quand le thème clair / sombre change, les graphiques reprennent les nouvelles couleurs.
+function themeChanged() {
+  if (!state.model) return;
+  [renderCharts, setupProjections, renderAllocation].forEach((rendre) => {
+    try { rendre(state.model); } catch (err) { console.error(err); }
+  });
 }
 
 // ---------- Événements ----------
@@ -1146,10 +1191,11 @@ function initEvents() {
     state.chartRange = parseInt(bouton.dataset.range, 10);
     try { localStorage.setItem(CHART_RANGE_KEY, state.chartRange); } catch {}
     renderCharts(state.model);
+    if (window.Glass) Glass.sync(true); // la goutte glisse vers la période choisie
   });
 
   // Glisser-déposer d'un CSV n'importe où sur la page.
-  const barre = $('dataBar');
+  const barre = $('status');
   let profondeur = 0;
   document.addEventListener('dragenter', (e) => { e.preventDefault(); profondeur++; barre.classList.add('drag-over'); });
   document.addEventListener('dragover', (e) => e.preventDefault());
@@ -1168,7 +1214,11 @@ function initEvents() {
 // ---------- Démarrage ----------
 try { state.chartRange = parseInt(localStorage.getItem(CHART_RANGE_KEY), 10) || 0; } catch {}
 initEvents();
-initNav();
+initTabs();
 renderCharges();
 initQuotidien();
+if (window.matchMedia) {
+  const sombre = window.matchMedia('(prefers-color-scheme: dark)');
+  if (sombre.addEventListener) sombre.addEventListener('change', themeChanged);
+}
 loadFromSheet();
