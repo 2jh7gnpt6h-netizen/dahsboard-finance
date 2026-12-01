@@ -7,12 +7,13 @@ en CSV.
 ## Structure du projet
 
 ```
-index.html              Structure de la page (aucune donnée personnelle)
-css/style.css           Tous les styles
+index.html              Structure de la page : 6 onglets (aucune donnée personnelle)
+css/style.css           Tous les styles (design « liquid glass », thème clair / sombre)
 js/config.js            Vos données personnelles : charges, seuils, URL du Sheet
 js/calculs.js           Lecture du CSV et calculs (aucun accès à la page)
 js/quotidien.js         Pilotage quotidien (compte courant, carte, ticket resto)
-js/app.js               Affichage des sections, graphiques, chargement, exports
+js/app.js               Affichage des sections, onglets, graphiques, chargement, exports
+js/motion.js            Animations seulement (sans lui, la page marche à l'identique)
 tests/calculs.test.js   Tests des calculs
 icons/, manifest.webmanifest   Icône et réglages pour l'ajout à l'écran d'accueil
 ```
@@ -24,6 +25,20 @@ compte courant, de carte à débit différé et de Ticket Restaurant pour pilote
 le budget entre deux relevés, sans jamais modifier le patrimoine affiché. Ces
 valeurs sont stockées uniquement dans le navigateur (`localStorage`).
 
+## Design et onglets
+
+La page reprend le langage visuel du suivi entraînement : fond de taches
+pastel, panneaux de verre à liseré lumineux, polices Figtree et Geologica,
+accent bleu, thème **clair ou sombre automatique** selon le système. Six
+onglets : **Quotidien**, **Patrimoine**, **Analyse** (indicateurs, variation,
+graphiques — avec la capsule de période), **Projections**, **Charges** et
+**Historique**. Sur téléphone la barre d'onglets est fixée en bas ; l'onglet
+choisi est mémorisé et l'adresse `#analyse`, `#charges`… ouvre directement un
+onglet. Les couleurs des graphiques et des postes viennent de variables CSS
+(`--d1` à `--d7` dans `css/style.css`) : changez-les là pour recolorer tout le
+dashboard. Les animations s'éteignent si le système demande de réduire les
+mouvements.
+
 ## Modifier vos données personnelles
 
 Tout ce qui vous est propre est centralisé dans `js/config.js` :
@@ -33,7 +48,8 @@ Tout ce qui vous est propre est centralisé dans `js/config.js` :
 - `SHEET_URL` — l'URL CSV publiée de votre Google Sheet
   (Fichier → Partager → Publier sur le Web → CSV).
 - `JALONS` — les paliers de patrimoine net à suivre (ex. 30 000 €, 50 000 €…).
-- `POSTES` — libellé, établissement et couleur de chaque enveloppe.
+- `POSTES` — libellé, établissement et couleur de chaque enveloppe (une
+  variable de la palette, ex. `var(--d1)`, qui suit le thème clair / sombre).
 - `CHARGES` — vos charges fixes : soit mensuelles (`jour: 5`), soit périodiques
   (`toutesLesSemaines: 4, derniere: '2026-11-03'` : toutes les 4 semaines à
   partir d'un prélèvement connu). Un prélèvement périodique tombe parfois deux

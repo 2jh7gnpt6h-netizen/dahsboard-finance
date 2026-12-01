@@ -136,7 +136,7 @@ function renderQuotObjectif(saved) {
 
   el.innerHTML = `
     <div class="quot-objectif-head">
-      <span class="quot-objectif-label">— Dépense totale (charges fixes comprises)</span>
+      <span class="quot-objectif-label">Dépense totale (charges fixes comprises)</span>
       <span class="quot-objectif-value">${fmt(depenseTotale)} €</span>
     </div>
     <div class="quot-objectif-sub">
@@ -154,7 +154,7 @@ function renderQuotObjectif(saved) {
     </details>
 
     <div class="quot-objectif-head quot-objectif-final">
-      <span class="quot-objectif-label">— Dépense hors charges fixes</span>
+      <span class="quot-objectif-label">Dépense hors charges fixes</span>
       <span class="quot-objectif-value">${fmt(depenseLibre)} €</span>
     </div>
     ${jours >= 1 ? `<div class="quot-objectif-sub">Soit ${fmt(depenseLibre / jours)} €/jour en moyenne depuis le relevé (${pluriel(jours, 'jour')}).</div>` : ''}
